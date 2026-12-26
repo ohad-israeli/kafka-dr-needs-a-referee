@@ -1,0 +1,42 @@
+##### scenario s5a  topic=arb5a-141709  remote_fence=0
+arbiter members: consul-a=leader consul-w=follower consul-b=follower 
+fault at 1798294665.919: docker stop -t 0 agent-a
+agent-a
+site-b promoted at +31.5s
+heal: true
+== producers
+pa: PRODUCER bs=site-a:9092 seq 1..1300 ok=1300 failed=0 errs={}
+px: PRODUCER bs=site-a:9092 seq 500000..500099 ok=100 failed=0 errs={}
+pb: PRODUCER bs=site-b:9092 seq 200000..200199 ok=200 failed=0 errs={}
+== agent-a log
+1798294651.421 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798294651.436 SESSION_CREATED id=ee0856d7
+1798294654.434 LOCK_ACQUIRED previous=none
+== agent-b log
+1798294655.081 AGENT_START site=b ttl=10 margin=5.0 remote_fence=False
+1798294655.096 SESSION_CREATED id=50164ceb
+1798294691.124 LOCK_ACQUIRED previous=site-a
+1798294691.126 FAILOVER_START topics=arb5a-141709
+1798294697.214 FAILOVER_DONE rc=0
+--- timeline relative to the fault (s5a) ---
+  site-a agent: fence started                -
+  site-a agent: fence applied                -
+  site-a agent: server says session lost     -
+  site-a agent: un-fenced again              -
+  site-b agent: lock acquired                +25.2s
+  site-b agent: failover started             +25.2s
+  site-b agent: failover done                +31.3s
+--- writes accepted by site-a (producer in site-a's location, records acked: 1300) ---
+  acked after the fault                      1102
+  acked AFTER site-b finished failover       476   <-- must be 0 for no split-brain
+  last ack on site-a                         +55.1s
+arbiter members after: consul-a=leader consul-w=follower consul-b=follower 
+== recovery on site-a: remove fence, preview, truncate-and-restore
+Partition 0: 189 messages truncated, resulting offset 245
+Partition 1: 212 messages truncated, resulting offset 274
+Partition 2: 242 messages truncated, resulting offset 238
+Please use the describe command to monitor progress.
+Request for truncate and restore for topic arb5a-141709 was successfully scheduled. 643 messages will be truncated.
+Please use the describe command to monitor progress.
+end offsets site-a: arb5a-141709:0:312 arb5a-141709:1:346 arb5a-141709:2:299 
+end offsets site-b: arb5a-141709:0:312 arb5a-141709:1:346 arb5a-141709:2:299 

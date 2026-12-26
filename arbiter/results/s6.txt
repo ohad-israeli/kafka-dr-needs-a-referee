@@ -1,0 +1,30 @@
+##### scenario s6  topic=arb6-142149  remote_fence=0
+arbiter members: consul-a=leader consul-w=follower consul-b=follower 
+fault at 1798294947.083: docker stop -t 0 consul-a
+consul-a
+heal: docker start consul-a
+consul-a
+== producers
+pa: PRODUCER bs=site-a:9092 seq 1..1300 ok=1300 failed=0 errs={}
+== agent-a log
+1798294931.585 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798294931.601 SESSION_CREATED id=d44b1b61
+1798294935.599 LOCK_ACQUIRED previous=none
+== agent-b log
+1798294936.252 AGENT_START site=b ttl=10 margin=5.0 remote_fence=False
+1798294936.268 SESSION_CREATED id=817f626e
+--- timeline relative to the fault (s6) ---
+  site-a agent: fence started                -
+  site-a agent: fence applied                -
+  site-a agent: server says session lost     -
+  site-a agent: un-fenced again              -
+  site-b agent: lock acquired                -
+  site-b agent: failover started             -
+  site-b agent: failover done                -
+--- writes accepted by site-a (producer in site-a's location, records acked: 1300) ---
+  acked after the fault                      1102
+  last ack on site-a                         +55.1s
+arbiter members after: consul-w=leader consul-b=follower consul-a=follower 
+== no failover happened; end offsets after heal (replication should have caught up):
+site-a: arb6-142149:0:453 arb6-142149:1:431 arb6-142149:2:416 
+site-b: arb6-142149:0:453 arb6-142149:1:431 arb6-142149:2:416 

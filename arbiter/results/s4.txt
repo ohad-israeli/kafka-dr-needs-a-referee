@@ -1,0 +1,37 @@
+##### scenario s4  topic=arb4-141510  remote_fence=0
+arbiter members: consul-b=leader consul-a=follower consul-w=follower 
+fault at 1798294547.582: ./netfault.sh cut A B; ./netfault.sh cut W A; ./netfault.sh cut W B
+CUT A <-> B at 1798294548.214
+CUT W <-> A at 1798294548.435
+CUT W <-> B at 1798294548.653
+heal: ./netfault.sh heal
+HEALED at 1798294590.089
+== producers
+pa: PRODUCER bs=site-a:9092 seq 1..1300 ok=554 failed=746 errs={'TOPIC_AUTHORIZATION_FAILED': 38, 'KafkaException': 708}
+== agent-a log
+1798294532.092 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798294532.107 SESSION_CREATED id=e7848f00
+1798294536.107 LOCK_ACQUIRED previous=none
+1798294552.921 FENCE_START why=cannot renew for >5s (consul-w:8500:URLError)
+1798294555.743 FENCED rc=0
+1798294592.808 UNFENCED rc=0
+== agent-b log
+1798294536.743 AGENT_START site=b ttl=10 margin=5.0 remote_fence=False
+1798294536.757 SESSION_CREATED id=4f99368c
+--- timeline relative to the fault (s4) ---
+  site-a agent: fence started                +5.3s
+  site-a agent: fence applied                +8.2s
+  site-a agent: server says session lost     -
+  site-a agent: un-fenced again              +45.2s
+  site-b agent: lock acquired                -
+  site-b agent: failover started             -
+  site-b agent: failover done                -
+--- writes accepted by site-a (producer in site-a's location, records acked: 554) ---
+  acked after the fault                      356
+  acked after the fence was applied          199
+  last ack on site-a                         +55.1s
+  failed writes on site-a                    38, first at +7.9s (TOPIC_AUTHORIZATION_FAILED)
+arbiter members after: consul-a=leader consul-w=follower 
+== no failover happened; end offsets after heal (replication should have caught up):
+site-a: arb4-141510:0:173 arb4-141510:1:188 arb4-141510:2:193 
+site-b: arb4-141510:0:173 arb4-141510:1:188 arb4-141510:2:193 

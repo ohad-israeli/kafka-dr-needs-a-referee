@@ -1,0 +1,39 @@
+# Arbiter: a 3-member Consul cluster (one member per location: A, B and a witness W) plus one lease agent per Kafka site.
+# Joins the two-site network `dr` created by ../docker-compose.yml.
+x-consul: &consul
+  image: hashicorp/consul:1.19
+  networks: [dr]
+  volumes: ["./consul.json:/consul/config/consul.json:ro"]
+x-agent: &agent
+  image: confluentinc/cp-server:8.3.2
+  networks: [dr]
+  volumes: ["../conf:/conf:ro", "../scripts:/scripts:ro", "./:/arb", "./logs:/logs"]
+  command: sleep infinity
+services:
+  consul-a:
+    <<: *consul
+    container_name: consul-a
+    hostname: consul-a
+    command: ["agent","-server","-bootstrap-expect=3","-node=consul-a","-client=0.0.0.0","-bind={{ GetInterfaceIP \"eth0\" }}","-retry-join=consul-a","-retry-join=consul-b","-retry-join=consul-w"]
+  consul-b:
+    <<: *consul
+    container_name: consul-b
+    hostname: consul-b
+    command: ["agent","-server","-bootstrap-expect=3","-node=consul-b","-client=0.0.0.0","-bind={{ GetInterfaceIP \"eth0\" }}","-retry-join=consul-a","-retry-join=consul-b","-retry-join=consul-w"]
+  consul-w:
+    <<: *consul
+    container_name: consul-w
+    hostname: consul-w
+    command: ["agent","-server","-bootstrap-expect=3","-node=consul-w","-client=0.0.0.0","-bind={{ GetInterfaceIP \"eth0\" }}","-retry-join=consul-a","-retry-join=consul-b","-retry-join=consul-w"]
+  agent-a:
+    <<: *agent
+    container_name: agent-a
+    hostname: agent-a
+  agent-b:
+    <<: *agent
+    container_name: agent-b
+    hostname: agent-b
+networks:
+  dr:
+    external: true
+    name: dr

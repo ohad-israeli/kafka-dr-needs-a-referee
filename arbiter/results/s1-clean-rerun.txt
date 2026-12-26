@@ -1,0 +1,35 @@
+# Scenario s1 rerun from a clean checkout of this repo (tail of ./run.sh s1 output).
+# Safety held; timings differ from s1.txt (fence applied +14.0 s here, +8.2 s there; lock acquired +30.7 s here, +25.2 s there).
+site-b promoted at +44.4s
+== agent-a log
+1798298941.599 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798298941.627 SESSION_CREATED id=d87862b1
+1798298941.642 LOCK_ACQUIRED previous=none
+1798298961.434 FENCE_START why=cannot renew for >5s (consul-w:8500:URLError)
+1798298967.537 FENCED rc=0
+1798299007.697 SESSION_LOST holding=True
+1798299009.328 SESSION_CREATED id=96ce35d9
+== agent-b log
+1798298942.330 AGENT_START site=b ttl=10 margin=5.0 remote_fence=False
+1798298942.362 SESSION_CREATED id=76929345
+1798298984.205 LOCK_ACQUIRED previous=site-a
+1798298984.210 FAILOVER_START topics=arb1-152828
+1798298997.201 FAILOVER_DONE rc=0
+--- timeline relative to the fault (s1) ---
+  site-a agent: fence started                +7.9s
+  site-a agent: fence applied                +14.0s
+  site-a agent: server says session lost     +54.2s
+  site-a agent: un-fenced again              -
+  site-b agent: lock acquired                +30.7s
+  site-b agent: failover started             +30.7s
+  site-b agent: failover done                +43.7s
+--- writes accepted by site-a (producer in site-a's location, records acked: 463) ---
+  acked after the fault                      273
+  acked after the fence was applied          0
+  acked AFTER site-b finished failover       0   <-- must be 0 for no split-brain
+  last ack on site-a                         +13.6s
+  failed writes on site-a                    42, first at +13.7s (TOPIC_AUTHORIZATION_FAILED)
+== recovery on site-a: remove fence, preview, truncate-and-restore
+Request for truncate and restore for topic arb1-152828 was successfully scheduled. 270 messages will be truncated.
+end offsets site-a: arb1-152828:0:144 arb1-152828:1:134 arb1-152828:2:115
+end offsets site-b: arb1-152828:0:144 arb1-152828:1:134 arb1-152828:2:115

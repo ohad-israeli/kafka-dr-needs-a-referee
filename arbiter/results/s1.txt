@@ -1,0 +1,50 @@
+##### scenario s1  topic=arb1-103417  remote_fence=0
+arbiter members: consul-w=follower consul-b=leader consul-a=follower 
+fault at 1798281294.034: ./netfault.sh isolate A
+CUT A <-> B at 1798281294.681
+CUT A <-> W at 1798281294.896
+site-b promoted at +32.0s
+heal: ./netfault.sh heal
+HEALED at 1798281346.677
+== producers
+pa: PRODUCER bs=site-a:9092 seq 1..1300 ok=355 failed=945 errs={'TOPIC_AUTHORIZATION_FAILED': 48, 'KafkaException': 897}
+px: PRODUCER bs=site-a:9092 seq 500000..500099 ok=0 failed=100 errs={'TOPIC_AUTHORIZATION_FAILED': 12, 'KafkaException': 88}
+pb: PRODUCER bs=site-b:9092 seq 200000..200199 ok=200 failed=0 errs={}
+== agent-a log
+1798281281.522 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798281281.538 SESSION_CREATED id=54c997e6
+1798281282.533 LOCK_ACQUIRED previous=none
+1798281299.348 FENCE_START why=cannot renew for >5s (consul-w:8500:URLError)
+1798281302.202 FENCED rc=0
+1798281346.314 SESSION_LOST holding=True
+1798281348.127 SESSION_CREATED id=3544fb6f
+== agent-b log
+1798281283.146 AGENT_START site=b ttl=10 margin=5.0 remote_fence=False
+1798281283.165 SESSION_CREATED id=1ad3d9c2
+1798281319.191 LOCK_ACQUIRED previous=site-a
+1798281319.193 FAILOVER_START topics=arb1-103417
+1798281325.394 FAILOVER_DONE rc=0
+--- timeline relative to the fault (s1) ---
+  site-a agent: fence started                +5.3s
+  site-a agent: fence applied                +8.2s
+  site-a agent: server says session lost     +52.3s
+  site-a agent: un-fenced again              -
+  site-b agent: lock acquired                +25.2s
+  site-b agent: failover started             +25.2s
+  site-b agent: failover done                +31.4s
+--- writes accepted by site-a (producer in site-a's location, records acked: 355) ---
+  acked after the fault                      157
+  acked after the fence was applied          0
+  acked AFTER site-b finished failover       0   <-- must be 0 for no split-brain
+  last ack on site-a                         +7.8s
+  failed writes on site-a                    48, first at +7.9s (TOPIC_AUTHORIZATION_FAILED)
+arbiter members after: consul-w=follower consul-b=leader consul-a=follower 
+== recovery on site-a: remove fence, preview, truncate-and-restore
+Partition 0: 53 messages truncated, resulting offset 63
+Partition 1: 52 messages truncated, resulting offset 70
+Partition 2: 50 messages truncated, resulting offset 67
+Please use the describe command to monitor progress.
+Request for truncate and restore for topic arb1-103417 was successfully scheduled. 155 messages will be truncated.
+Please use the describe command to monitor progress.
+end offsets site-a: arb1-103417:0:126 arb1-103417:1:140 arb1-103417:2:134 
+end offsets site-b: arb1-103417:0:126 arb1-103417:1:140 arb1-103417:2:134 

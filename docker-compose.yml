@@ -1,0 +1,72 @@
+# Two independent single-node KRaft sites (site-a, site-b) + a tools container + a Python client container.
+# SASL_PLAINTEXT/PLAIN + StandardAuthorizer so ACLs and fencing can be exercised.
+x-site: &site
+  image: confluentinc/cp-server:8.3.2
+  restart: "no"
+  networks: [dr]
+  volumes:
+    - ./conf:/conf:ro
+  environment: &site-env
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_LISTENERS: SASL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SASL:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    KAFKA_INTER_BROKER_LISTENER_NAME: SASL
+    KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+    KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+    KAFKA_LISTENER_NAME_SASL_PLAIN_SASL_JAAS_CONFIG: >-
+      org.apache.kafka.common.security.plain.PlainLoginModule required
+      username="admin" password="admin-secret"
+      user_admin="admin-secret" user_tenant-a="ta-secret" user_tenant-b="tb-secret";
+    KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+    KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
+    KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    KAFKA_CONFLUENT_LICENSE_TOPIC_REPLICATION_FACTOR: 1
+    KAFKA_CONFLUENT_CLUSTER_LINK_METADATA_TOPIC_REPLICATION_FACTOR: 1
+    KAFKA_CONFLUENT_BALANCER_TOPIC_REPLICATION_FACTOR: 1
+    KAFKA_CONFLUENT_METADATA_TOPIC_REPLICATION_FACTOR: 1
+    KAFKA_CONFLUENT_TELEMETRY_ENABLED: "false"
+    KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+
+services:
+  site-a:
+    <<: *site
+    container_name: site-a
+    hostname: site-a
+    environment:
+      <<: *site-env
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@site-a:9093
+      KAFKA_ADVERTISED_LISTENERS: SASL://site-a:9092
+  site-b:
+    <<: *site
+    container_name: site-b
+    hostname: site-b
+    environment:
+      <<: *site-env
+      CLUSTER_ID: "QjRDMDVGNTcwNTJENDM2Rg"
+      KAFKA_NODE_ID: 1
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@site-b:9093
+      KAFKA_ADVERTISED_LISTENERS: SASL://site-b:9092
+  tools:
+    image: confluentinc/cp-server:8.3.2
+    container_name: tools
+    networks: [dr]
+    volumes: ["./conf:/conf:ro", "./scripts:/scripts:ro"]
+    command: sleep infinity
+
+  pyc:   # Python Kafka client used as the "application" (producer with a delivery log)
+    build: ./client
+    container_name: pyc
+    networks: [dr]
+    volumes: ["./scripts:/s:ro"]
+    command: sleep infinity
+
+networks:
+  dr:
+    name: dr

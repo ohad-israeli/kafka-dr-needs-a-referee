@@ -1,0 +1,43 @@
+##### scenario s5b  topic=arb5b-141923  remote_fence=1
+arbiter members: consul-a=leader consul-w=follower consul-b=follower 
+fault at 1798294800.947: docker stop -t 0 agent-a
+agent-a
+site-b promoted at +34.5s
+heal: true
+== producers
+pa: PRODUCER bs=site-a:9092 seq 1..1300 ok=753 failed=547 errs={'TOPIC_AUTHORIZATION_FAILED': 28, 'KafkaException': 519}
+px: PRODUCER bs=site-a:9092 seq 500000..500099 ok=0 failed=100 errs={'TOPIC_AUTHORIZATION_FAILED': 12, 'KafkaException': 88}
+pb: PRODUCER bs=site-b:9092 seq 200000..200199 ok=200 failed=0 errs={}
+== agent-a log
+1798294785.464 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798294785.478 SESSION_CREATED id=7282c9da
+1798294789.478 LOCK_ACQUIRED previous=none
+== agent-b log
+1798294790.121 AGENT_START site=b ttl=10 margin=5.0 remote_fence=True
+1798294790.136 SESSION_CREATED id=a263ea62
+1798294826.166 LOCK_ACQUIRED previous=site-a
+1798294826.168 REMOTE_FENCE_START target=site-a
+1798294829.040 REMOTE_FENCE_DONE rc=0
+1798294829.041 FAILOVER_START topics=arb5b-141923
+1798294835.083 FAILOVER_DONE rc=0
+--- timeline relative to the fault (s5b) ---
+  site-a agent: fence started                -
+  site-a agent: fence applied                -
+  site-a agent: server says session lost     -
+  site-a agent: un-fenced again              -
+  site-b agent: lock acquired                +25.2s
+  site-b agent: failover started             +28.1s
+  site-b agent: failover done                +34.1s
+--- writes accepted by site-a (producer in site-a's location, records acked: 753) ---
+  acked after the fault                      555
+  acked AFTER site-b finished failover       0   <-- must be 0 for no split-brain
+  last ack on site-a                         +27.7s
+  failed writes on site-a                    28, first at +27.8s (TOPIC_AUTHORIZATION_FAILED)
+arbiter members after: consul-a=leader consul-w=follower consul-b=follower 
+== recovery on site-a: remove fence, preview, truncate-and-restore
+Request for truncate and restore for topic arb5b-141923 was successfully validated. 0 messages will be truncated, from the following partitions: 
+Please use the describe command to monitor progress.
+Request for truncate and restore for topic arb5b-141923 was successfully scheduled. 0 messages will be truncated.
+Please use the describe command to monitor progress.
+end offsets site-a: arb5b-141923:0:309 arb5b-141923:1:287 arb5b-141923:2:357 
+end offsets site-b: arb5b-141923:0:309 arb5b-141923:1:287 arb5b-141923:2:357 

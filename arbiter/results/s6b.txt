@@ -1,0 +1,33 @@
+##### scenario s6b  topic=arb6b-142334  remote_fence=0
+arbiter members: consul-w=leader consul-b=follower consul-a=follower 
+fault at 1798295050.883: L=$(docker exec consul-w consul operator raft list-peers | awk "/leader/{print \$1}"); echo "stopping arbiter LEADER $L"; docker stop -t 0 $L
+stopping arbiter LEADER consul-w
+consul-w
+heal: docker start consul-a consul-b consul-w
+consul-a
+consul-b
+consul-w
+== producers
+pa: PRODUCER bs=site-a:9092 seq 1..1300 ok=1300 failed=0 errs={}
+== agent-a log
+1798295036.416 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798295036.431 SESSION_CREATED id=52e69604
+1798295039.429 LOCK_ACQUIRED previous=none
+== agent-b log
+1798295040.056 AGENT_START site=b ttl=10 margin=5.0 remote_fence=False
+1798295040.070 SESSION_CREATED id=1bd2d87b
+--- timeline relative to the fault (s6b) ---
+  site-a agent: fence started                -
+  site-a agent: fence applied                -
+  site-a agent: server says session lost     -
+  site-a agent: un-fenced again              -
+  site-b agent: lock acquired                -
+  site-b agent: failover started             -
+  site-b agent: failover done                -
+--- writes accepted by site-a (producer in site-a's location, records acked: 1300) ---
+  acked after the fault                      1102
+  last ack on site-a                         +55.1s
+arbiter members after: consul-b=follower consul-a=leader consul-w=follower 
+== no failover happened; end offsets after heal (replication should have caught up):
+site-a: arb6b-142334:0:464 arb6b-142334:1:408 arb6b-142334:2:428 
+site-b: arb6b-142334:0:464 arb6b-142334:1:408 arb6b-142334:2:428 

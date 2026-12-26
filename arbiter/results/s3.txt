@@ -1,0 +1,31 @@
+##### scenario s3  topic=arb3-141319  remote_fence=0
+arbiter members: consul-w=follower consul-b=leader consul-a=follower 
+fault at 1798294437.231: ./netfault.sh cut W A; ./netfault.sh cut W B
+CUT W <-> A at 1798294437.449
+CUT W <-> B at 1798294437.662
+heal: ./netfault.sh heal
+HEALED at 1798294478.361
+== producers
+pa: PRODUCER bs=site-a:9092 seq 1..1300 ok=1300 failed=0 errs={}
+== agent-a log
+1798294421.718 AGENT_START site=a ttl=10 margin=5.0 remote_fence=False
+1798294421.734 SESSION_CREATED id=1a4831b6
+1798294425.734 LOCK_ACQUIRED previous=none
+== agent-b log
+1798294426.369 AGENT_START site=b ttl=10 margin=5.0 remote_fence=False
+1798294426.384 SESSION_CREATED id=b907d95f
+--- timeline relative to the fault (s3) ---
+  site-a agent: fence started                -
+  site-a agent: fence applied                -
+  site-a agent: server says session lost     -
+  site-a agent: un-fenced again              -
+  site-b agent: lock acquired                -
+  site-b agent: failover started             -
+  site-b agent: failover done                -
+--- writes accepted by site-a (producer in site-a's location, records acked: 1300) ---
+  acked after the fault                      1102
+  last ack on site-a                         +55.1s
+arbiter members after: consul-b=leader consul-a=follower consul-w=follower 
+== no failover happened; end offsets after heal (replication should have caught up):
+site-a: arb3-141319:0:432 arb3-141319:1:439 arb3-141319:2:429 
+site-b: arb3-141319:0:432 arb3-141319:1:439 arb3-141319:2:429 
