@@ -1,1 +1,0 @@
-PRODUCER bs=site-b:9092 seq 200000..200199 ok=200 failed=0 errs={}
